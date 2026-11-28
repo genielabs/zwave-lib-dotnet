@@ -51,8 +51,11 @@ namespace ZWaveLib
         ThermostatSetBack = 0x47,
         //
         Crc16Encapsulated = 0x56,
+        AssociationGroupInformation = 0x59,
+        DeviceResetLocally = 0x5a,
         //
         CentralScene = 0x5b,
+        ZWavePlusInfo = 0x5e,
         //
         MultiInstance = 0x60,
         DoorLock = 0x62,
@@ -60,6 +63,7 @@ namespace ZWaveLib
         Configuration = 0x70,
         Alarm = 0x71,
         ManufacturerSpecific = 0x72,
+        Powerlevel = 0x73,
         NodeNaming = 0x77,
         //
         Battery = 0x80,
@@ -68,6 +72,7 @@ namespace ZWaveLib
         WakeUp = 0x84,
         Association = 0x85,
         Version = 0x86,
+        MultiChannelAssociation = 0x8e,
         //
         MultiCmd = 0x8F,
         //

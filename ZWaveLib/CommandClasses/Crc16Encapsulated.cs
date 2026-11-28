@@ -35,15 +35,10 @@ namespace ZWaveLib.CommandClasses
 
         public NodeEvent GetEvent(ZWaveNode node, byte[] message)
         {
-            NodeEvent zevent = null;
-            byte cmdType = message[1];
-            switch (cmdType)
-            {
-            case 0x01:
-                zevent = GetCrc16EncapEvent(node, message);
-                break;
-            }
-            return zevent;
+            // Outer class/command, inner class/command, two checksum bytes.
+            if (message == null || message.Length < 6 || message[1] != 0x01)
+                return null;
+            return GetCrc16EncapEvent(node, message);
         }
 
         #region Private Helpers

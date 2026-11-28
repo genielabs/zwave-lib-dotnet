@@ -60,6 +60,7 @@ namespace ZWaveLib
         private bool disposing = false;
         private Thread queueManager;
         private List<ZWaveMessage> queuedMessages;
+        private readonly HashSet<ZWaveNode> pendingHails = new HashSet<ZWaveNode>();
 
         private ControllerStatus controllerStatus = ControllerStatus.Disconnected;
 
@@ -764,6 +765,18 @@ namespace ZWaveLib
         {
             while (!disposing)
             {
+                if (controllerStatus == ControllerStatus.Ready && !busyReceiving)
+                {
+                    ZWaveNode[] nodes;
+                    lock (pendingHails)
+                    {
+                        nodes = pendingHails.ToArray();
+                        pendingHails.Clear();
+                    }
+                    foreach (var node in nodes)
+                        if (GetNode(node.Id) == node)
+                            Hail.RequestState(node);
+                }
                 while (queuedMessages.Count > 0 && !busyReceiving && !disposing)
                 {
                     var msg = queuedMessages[0];
@@ -811,7 +824,9 @@ namespace ZWaveLib
 
         private void ReceiveMessage(ZWaveMessage msg)
         {
-            if (DupeMessageCheck(msg))
+            // Hails are coalesced per node until its next read. Identical hails
+            // after that read may describe another physical change.
+            if (DupeMessageCheck(msg) && msg.CommandClass != CommandClass.Hail)
             {
                 Utility.Logger.Warn("Repeated message discarded.");
                 return;
@@ -1293,6 +1308,10 @@ namespace ZWaveLib
         private void ZWave_NodeUpdated(object sender, NodeEvent eventData)
         {
             ZWaveNode node = (ZWaveNode)sender;
+            if (eventData.Parameter == EventParameter.Hail)
+            {
+                lock (pendingHails) pendingHails.Add(node);
+            }
             if (eventData.Parameter == EventParameter.SecurityDecriptedMessage && eventData.Value is byte[])
             {
                 node.ApplicationCommandHandler((byte[])eventData.Value);
@@ -1523,7 +1542,10 @@ namespace ZWaveLib
             controllerStatus = args.Status;
             Utility.Logger.Debug("{0}", controllerStatus);
             if (controllerStatus == ControllerStatus.Disconnected)
+            {
                 queuedMessages.Clear();
+                lock (pendingHails) pendingHails.Clear();
+            }
             if (ControllerStatusChanged != null)
                 ControllerStatusChanged(this, args);
         }

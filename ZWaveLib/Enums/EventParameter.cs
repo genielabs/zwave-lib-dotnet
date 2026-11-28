@@ -102,7 +102,16 @@ namespace ZWaveLib
         CapabilityReport,
         MeterSupportedReport,
         NotificationSupportedReport,
-        NotificationEventSupportedReport
+        NotificationEventSupportedReport,
+        ZWavePlusInfoReport,
+        AssociationGroupNameReport,
+        AssociationGroupInfoReport,
+        AssociationGroupCommandListReport,
+        MultiChannelAssociationGroupCount,
+        MultiChannelAssociationReport,
+        Hail,
+        DeviceResetLocally,
+        PowerlevelReport
     }
 
 }
