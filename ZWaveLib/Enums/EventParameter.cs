@@ -112,7 +112,9 @@ namespace ZWaveLib
         Hail,
         DeviceResetLocally,
         PowerlevelReport,
-        MeterReading
+        MeterReading,
+        SensorMultilevelSupportedTypes,
+        SensorMultilevelSupportedScales
     }
 
 }

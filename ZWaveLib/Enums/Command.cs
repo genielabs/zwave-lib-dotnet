@@ -54,11 +54,15 @@ namespace ZWaveLib
         SensorBinaryGet = 0x02,
         SensorBinaryReport = 0x03,
         //
+        SensorMultilevelSupportedGetSensor = 0x01,
+        SensorMultilevelSupportedSensorReport = 0x02,
+        SensorMultilevelSupportedGetScale = 0x03,
         SensorMultilevelGet = 0x04,
         /// <summary>
         /// 0x05
         /// </summary>
         SensorMultilevelReport = 0x05,
+        SensorMultilevelSupportedScaleReport = 0x06,
         //
         SensorAlarmGet = 0x01,
         SensorAlarmReport = 0x02,

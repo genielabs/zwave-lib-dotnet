@@ -266,7 +266,9 @@ namespace ZWaveLib.CommandClasses
                 nestedEvent = new NodeEvent(nodeEvent.Node, EventParameter.MultiinstanceSensorBinary, nodeEvent.Value, nodeEvent.Instance);
                 break;
             case (byte) CommandClass.SensorMultilevel:
-                nestedEvent = new NodeEvent(nodeEvent.Node, EventParameter.MultiinstanceSensorMultilevel, nodeEvent.Value, nodeEvent.Instance);
+                // Only measurement reports have a numeric value for this legacy event.
+                if (nodeEvent.Value is double)
+                    nestedEvent = new NodeEvent(nodeEvent.Node, EventParameter.MultiinstanceSensorMultilevel, nodeEvent.Value, nodeEvent.Instance);
                 break;
             }
             return nestedEvent;

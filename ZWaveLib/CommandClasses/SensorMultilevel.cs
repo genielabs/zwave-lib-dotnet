@@ -35,23 +35,49 @@ namespace ZWaveLib.CommandClasses
 
         public NodeEvent GetEvent(ZWaveNode node, byte[] message)
         {
-            NodeEvent nodeEvent = null;
+            if (message == null || message.Length < 2 || message[0] != (byte)GetClassId()) return null;
             byte cmdType = message[1];
+            if (cmdType == (byte)Command.SensorMultilevelSupportedSensorReport)
+            {
+                var types = SensorMultilevelSupportedTypes.Parse(message);
+                return types == null ? null : new NodeEvent(node, EventParameter.SensorMultilevelSupportedTypes, types, 0);
+            }
+            if (cmdType == (byte)Command.SensorMultilevelSupportedScaleReport)
+            {
+                var scales = SensorMultilevelSupportedScales.Parse(message);
+                return scales == null ? null : new NodeEvent(node, EventParameter.SensorMultilevelSupportedScales, scales, 0);
+            }
             if (cmdType == (byte)Command.SensorMultilevelReport)
             {
+                if (message.Length < 4) return null;
+                int size = message[3] & 7;
+                if ((size != 1 && size != 2 && size != 4) || message.Length < 4 + size) return null;
                 var sensor = SensorValue.Parse(message);
-                if (sensor.Parameter == ZWaveSensorParameter.Unknown)
-                {
-                    byte key = message[2];
-                    nodeEvent = new NodeEvent(node, EventParameter.SensorGeneric, sensor.Value, 0);
-                    Utility.Logger.Error("Unhandled sensor parameter type: " + key);
-                }
-                else
-                {
-                    nodeEvent = new NodeEvent(node, sensor.EventType, sensor.Value, 0);
-                }
+                return new NodeEvent(node, sensor.EventType, sensor.Value, 0);
             }
-            return nodeEvent;
+            return null;
+        }
+
+        public static ZWaveMessage GetSupportedTypes(ZWaveNode node)
+        {
+            RequireCapabilityCommands(node);
+            return node.SendDataRequest(new[] { (byte)CommandClass.SensorMultilevel,
+                (byte)Command.SensorMultilevelSupportedGetSensor });
+        }
+
+        public static ZWaveMessage GetSupportedScales(ZWaveNode node, byte sensorType)
+        {
+            if (sensorType == 0) throw new ArgumentOutOfRangeException(nameof(sensorType));
+            RequireCapabilityCommands(node);
+            return node.SendDataRequest(new[] { (byte)CommandClass.SensorMultilevel,
+                (byte)Command.SensorMultilevelSupportedGetScale, sensorType });
+        }
+
+        private static void RequireCapabilityCommands(ZWaveNode node)
+        {
+            int version = node.GetCommandClass(CommandClass.SensorMultilevel)?.Version ?? 0;
+            if (version > 0 && version < 5)
+                throw new NotSupportedException("Sensor Multilevel capability queries require version 5 or later.");
         }
 
         public static ZWaveMessage Get(ZWaveNode node)
