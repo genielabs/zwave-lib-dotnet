@@ -114,7 +114,8 @@ namespace ZWaveLib
         PowerlevelReport,
         MeterReading,
         SensorMultilevelSupportedTypes,
-        SensorMultilevelSupportedScales
+        SensorMultilevelSupportedScales,
+        ConfigurationPropertiesReport
     }
 
 }

@@ -114,6 +114,8 @@ namespace ZWaveLib
         ConfigurationSet = 0x04,
         ConfigurationGet = 0x05,
         ConfigurationReport = 0x06,
+        ConfigurationPropertiesGet = 0x0e,
+        ConfigurationPropertiesReport = 0x0f,
         //
         ManufacturerSpecificGet = 0x04,
         //

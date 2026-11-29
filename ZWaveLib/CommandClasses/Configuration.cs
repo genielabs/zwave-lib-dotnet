@@ -24,6 +24,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using ZWaveLib.Values;
 
 namespace ZWaveLib.CommandClasses
 {
@@ -36,54 +37,94 @@ namespace ZWaveLib.CommandClasses
 
         public NodeEvent GetEvent(ZWaveNode node, byte[] message)
         {
-            NodeEvent nodeEvent = null;
-            byte cmdType = message[1];
-            if (message.Length > 4 && cmdType == (byte)Command.ConfigurationReport)
+            if (message == null || message.Length < 2 || message[0] != (byte)GetClassId()) return null;
+            if (message[1] == (byte)Command.ConfigurationPropertiesReport)
+                return ReadProperties(node, message);
+            if (message[1] != (byte)Command.ConfigurationReport || message.Length < 4) return null;
+
+            byte parameter = message[2];
+            int size = message[3] & 7;
+            if (!IsValueSize(size) || message.Length < 4 + size) return null;
+            uint value = ReadUnsigned(message, 4, size);
+            lock (node.Data)
+                GetConfigParamsData(node)[parameter] = size;
+            return new NodeEvent(node, EventParameter.Configuration, value, parameter);
+        }
+
+        private static bool IsValueSize(int size) => size == 1 || size == 2 || size == 4;
+
+        private static uint ReadUnsigned(byte[] message, int offset, int size)
+        {
+            uint value = 0;
+            for (int i = 0; i < size; i++) value = (value << 8) | message[offset + i];
+            return value;
+        }
+
+        private static long ReadValue(byte[] message, int offset, int size, ConfigurationValueFormat format)
+        {
+            long value = ReadUnsigned(message, offset, size);
+            if (format == ConfigurationValueFormat.SignedInteger && (message[offset] & 0x80) != 0)
+                value -= 1L << (8 * size);
+            return value;
+        }
+
+        private static NodeEvent ReadProperties(ZWaveNode node, byte[] message)
+        {
+            if (message.Length < 7) return null;
+            int size = message[4] & 7;
+            int formatCode = (message[4] >> 3) & 7;
+            if ((size != 0 && !IsValueSize(size)) || formatCode > 3) return null;
+            int nextOffset = 5 + 3 * size;
+            if (message.Length < nextOffset + 2) return null;
+            int version = node.GetCommandClass(CommandClass.Configuration)?.Version ?? 0;
+            bool hasFlags = message.Length > nextOffset + 2;
+            if (version >= 4 && !hasFlags) return null;
+
+            var report = new ConfigurationPropertiesReport
             {
-                byte paramId = message[2];
-                byte paramLength = message[3];
-                //
-                var nodeConfigParamsLength = GetConfigParamsData(node);
-                if (!nodeConfigParamsLength.ContainsKey(paramId))
-                {
-                    nodeConfigParamsLength.Add(paramId, paramLength);
-                }
-                else
-                {
-                    // this shouldn't change on read... but you never know! =)
-                    nodeConfigParamsLength[paramId] = paramLength;
-                }
-                //
-                byte[] bval = new byte[4];
-                // extract bytes value
-                Array.Copy(message, 4, bval, 4 - (int)paramLength, (int)paramLength);
-                uint paramValue = bval[0];
-                Array.Reverse(bval);
-                // convert it to uint
-                paramValue = BitConverter.ToUInt32(bval, 0);
-                nodeEvent = new NodeEvent(node, EventParameter.Configuration, paramValue, paramId);
+                Parameter = (ushort)ReadUnsigned(message, 2, 2),
+                Size = size,
+                Format = (ConfigurationValueFormat)formatCode,
+                NextParameter = (ushort)ReadUnsigned(message, nextOffset, 2)
+            };
+            if (size != 0)
+            {
+                report.Minimum = report.Format == ConfigurationValueFormat.BitField ? 0 : ReadValue(message, 5, size, report.Format);
+                report.Maximum = ReadValue(message, 5 + size, size, report.Format);
+                report.DefaultValue = ReadValue(message, 5 + 2 * size, size, report.Format);
             }
-            return nodeEvent;
+            if (hasFlags && (version <= 0 || version >= 4))
+            {
+                report.AltersCapabilities = (message[4] & 0x80) != 0;
+                report.IsReadOnly = (message[4] & 0x40) != 0;
+                report.IsAdvanced = (message[nextOffset + 2] & 1) != 0;
+                report.NoBulkSupport = (message[nextOffset + 2] & 2) != 0;
+            }
+            return new NodeEvent(node, EventParameter.ConfigurationPropertiesReport, report, 0);
+        }
+
+        public static ZWaveMessage GetProperties(ZWaveNode node, ushort parameter)
+        {
+            int version = node.GetCommandClass(CommandClass.Configuration)?.Version ?? 0;
+            if (version > 0 && version < 3)
+                throw new NotSupportedException("Configuration Properties Get requires version 3 or later.");
+            return node.SendDataRequest(new byte[] { (byte)CommandClass.Configuration,
+                (byte)Command.ConfigurationPropertiesGet, (byte)(parameter >> 8), (byte)parameter });
         }
 
         public static ZWaveMessage Set(ZWaveNode node, byte parameter, Int32 paramValue)
         {
-            int valueLength = 1;
-            var nodeConfigParamsLength = GetConfigParamsData(node);
-            if (!nodeConfigParamsLength.ContainsKey(parameter))
+            if (!TryGetSize(node, parameter, out int valueLength))
             {
                 Get(node, parameter);
                 int retries = 0;
                 // TODO: check if this can be removed by using the .Wait method 
                 // TODO: in the "Get(node, parameter)" instruction above
-                while (!nodeConfigParamsLength.ContainsKey(parameter) && retries++ <= 5)
+                while (!TryGetSize(node, parameter, out valueLength) && retries++ <= 5)
                 {
                     Thread.Sleep(1000);
                 }
-            }
-            if (nodeConfigParamsLength.ContainsKey(parameter))
-            {
-                valueLength = nodeConfigParamsLength[parameter];
+                if (valueLength == 0) valueLength = 1;
             }
             //
             byte[] value32 = BitConverter.GetBytes(paramValue);
@@ -116,6 +157,12 @@ namespace ZWaveLib.CommandClasses
                 (byte)Command.ConfigurationGet,
                 parameter
             });
+        }
+
+        private static bool TryGetSize(ZWaveNode node, byte parameter, out int size)
+        {
+            lock (node.Data)
+                return GetConfigParamsData(node).TryGetValue(parameter, out size);
         }
 
         private static Dictionary<byte, int> GetConfigParamsData(ZWaveNode node)
