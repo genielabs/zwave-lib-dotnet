@@ -32,14 +32,7 @@ namespace ZWaveLib.CommandClasses
 
         public NodeEvent GetEvent(ZWaveNode node, byte[] message)
         {
-            NodeEvent nodeEvent = null;
-            byte cmdType = message[1];
-            if (cmdType == (byte)Command.SwitchMultilevelReport || cmdType == (byte)Command.SwitchMultilevelSet) // some devices use this instead of report
-            {
-                int levelValue = (int)message[2];
-                nodeEvent = new NodeEvent(node, EventParameter.SwitchMultilevel, (double)levelValue, 0);
-            }
-            return nodeEvent;
+            return SwitchReportEvent.Decode(node, GetClassId(), message);
         }
 
         public static ZWaveMessage Set(ZWaveNode node, int value)
