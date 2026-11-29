@@ -104,14 +104,6 @@ namespace ZWaveLib.Values
                     break;
 
                 case ZWaveSensorParameter.Power:
-                    //sensor.Value = BitConverter.ToUInt16(new byte[2] { message[12], message[11] }, 0) / 10D;
-                    //sensor.Value = ((double)int.Parse(
-                    //    message[12].ToString("X2") + message[13].ToString("X2") + message[14].ToString("X2"),
-                    //    System.Globalization.NumberStyles.HexNumber
-                    //    )) / 1000D;
-                    // TODO: this might be very buggy.... to be tested
-                    EnergyValue energy = EnergyValue.Parse(message);
-                    sensorValue.Value = energy.Value;
                     sensorValue.EventType = EventParameter.MeterPower;
                     break;
 

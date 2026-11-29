@@ -21,6 +21,7 @@
  *     Project Homepage: https://github.com/genielabs/zwave-lib-dotnet
  */
 
+using System;
 using ZWaveLib.Values;
 
 namespace ZWaveLib.CommandClasses
@@ -42,22 +43,11 @@ namespace ZWaveLib.CommandClasses
                 var report = MeterSupportedReport.Parse(message, version);
                 return report == null ? null : new NodeEvent(node, EventParameter.MeterSupportedReport, report, 0);
             }
-            NodeEvent nodeEvent = null;
-            byte cmdType = message[1];
-            if (cmdType == (byte)Command.MeterReport)
-            {
-                if (message.Length < 4)
-                    return null;
-                int size = message[3] & 7;
-                if ((size != 1 && size != 2 && size != 4) || message.Length < 4 + size)
-                    return null;
-                EnergyValue energy = EnergyValue.Parse(message);
-                if (energy != null)
-                    nodeEvent = new NodeEvent(node, energy.EventType, energy.Value, 0);
-            }
-            return nodeEvent;
+            var reading = EnergyValue.Parse(message, node.GetCommandClass(CommandClass.Meter)?.Version ?? 0);
+            return reading == null ? null : new MeterReadingEvent(node, reading);
         }
 
+        // scaleType is the wire-format selector, retained for existing callers.
         public static ZWaveMessage Get(ZWaveNode node, byte scaleType)
         {
             return node.SendDataRequest(new byte[] { 
@@ -65,6 +55,27 @@ namespace ZWaveLib.CommandClasses
                 (byte)Command.MeterGet,
                 scaleType
             });
+        }
+
+        public static ZWaveMessage GetReading(ZWaveNode node, int scale, MeterRateType rate = MeterRateType.Unspecified)
+        {
+            if (scale < 0 || scale > 262) throw new ArgumentOutOfRangeException(nameof(scale));
+            if ((uint)rate > 2) throw new ArgumentOutOfRangeException(nameof(rate));
+            int version = node.GetCommandClass(CommandClass.Meter)?.Version ?? 0;
+            if (version == 1)
+            {
+                if (scale != 0 || rate != MeterRateType.Unspecified)
+                    throw new NotSupportedException("Meter V1 does not support selecting a scale or rate.");
+                return node.SendDataRequest(new byte[] { (byte)CommandClass.Meter, (byte)Command.MeterGet });
+            }
+            if ((version == 2 && scale > 3) || (version == 3 && scale > 7) ||
+                (version > 0 && version < 4 && rate != MeterRateType.Unspecified))
+                throw new NotSupportedException("Scale or rate unavailable for this Meter version.");
+
+            byte selector = (byte)(((int)rate << 6) | (Math.Min(scale, 7) << 3));
+            if (scale < 7 || version == 3) return Get(node, selector);
+            return node.SendDataRequest(new byte[] { (byte)CommandClass.Meter, (byte)Command.MeterGet,
+                selector, (byte)(scale - 7) });
         }
 
         public static ZWaveMessage GetSupported(ZWaveNode node)

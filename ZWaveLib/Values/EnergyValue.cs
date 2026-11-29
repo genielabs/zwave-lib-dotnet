@@ -21,8 +21,6 @@
  *     Project Homepage: https://github.com/genielabs/zwave-lib-dotnet
  */
 
-using System;
-
 namespace ZWaveLib.Values
 {
     public enum ZWaveEnergyScaleType : int
@@ -34,78 +32,79 @@ namespace ZWaveLib.Values
         ACVolt = 0x04,
         ACCurrent = 0x05,
         PowerFactor = 0x06,
+        ReactivePower = 7,
+        ReactiveEnergy = 8,
         Unknown = 0xFF
+    }
+
+    public enum MeterRateType
+    {
+        Unspecified = 0,
+        Import = 1,
+        Export = 2
     }
 
     public class EnergyValue
     {
-        public EventParameter EventType = EventParameter.SensorGeneric;
+        public EventParameter EventType = EventParameter.MeterReading;
         public ZWaveEnergyScaleType Parameter = ZWaveEnergyScaleType.Unknown;
-        public double Value = 0;
+        public double Value;
+        public int MeterType { get; private set; }
+        public int Scale { get; private set; }
+        public MeterRateType RateType { get; private set; }
 
         public static EnergyValue Parse(byte[] message)
         {
-            ZWaveValue zvalue = ZWaveValue.ExtractValueFromBytes(message, 4);
-            //int meterType = (message[1] & 0x1f);
-            //Utility.Logger.Warn("METER TYPE ({0})!", meterType);
-            EnergyValue energy = new EnergyValue();
-            energy.Value = zvalue.Value;
-            if (Enum.IsDefined(typeof(ZWaveEnergyScaleType), zvalue.Scale))
+            return Parse(message, 0);
+        }
+
+        internal static EnergyValue Parse(byte[] message, int version)
+        {
+            if (message == null || message.Length < 4 || message[0] != (byte)CommandClass.Meter ||
+                message[1] != (byte)Command.MeterReport) return null;
+            int size = message[3] & 7;
+            int offset = 4 + size;
+            if ((size != 1 && size != 2 && size != 4) || message.Length < offset) return null;
+
+            var number = ZWaveValue.ExtractValueFromBytes(message, 4);
+            int scale = number.Scale;
+            if (version <= 0 || version >= 3) scale |= (message[2] & 0x80) >> 5;
+            // In V4+ scale 7 is an escape. Scale 2 follows delta time and any previous value.
+            if (scale == 7 && (version >= 4 || (version <= 0 && message.Length > offset)))
             {
-                energy.Parameter = (ZWaveEnergyScaleType)zvalue.Scale;
+                if (message.Length < offset + 2) return null;
+                int delta = (message[offset] << 8) | message[offset + 1];
+                offset += 2;
+                // Some meters transmit a full-width previous-value slot even when delta is zero.
+                if (delta != 0 || message.Length == offset + size + 1) offset += size;
+                if (message.Length == offset + 1)
+                    scale += message[offset];
+                else if (version >= 4 || message.Length != offset)
+                    return null;
             }
-            else
+
+            var result = new EnergyValue
             {
-                Utility.Logger.Warn("Undefined Energy Meter Scale Type {0}!", zvalue.Scale);
-            }
-
-
-            // sometimes it appears this odd extra bit 0x80 (128) in message[2] 
-            // when scale type should be power factor it is interpreted as watt
-            // (it happens with Qbino smart meter)
-            // the following is a temporary work-around for that
-            // TODO: find out the meaning of message[2] = 0xA1 (in place of 0x21)
-            if ((message[2] & 0x80) == 0x80 && energy.Parameter == ZWaveEnergyScaleType.Watt)
-                energy.Parameter = ZWaveEnergyScaleType.PowerFactor;
-
-
-            switch (energy.Parameter)
+                MeterType = message[2] & 0x1f,
+                RateType = version == 1 ? MeterRateType.Unspecified : (MeterRateType)((message[2] >> 5) & 3),
+                Scale = scale,
+                Value = number.Value
+            };
+            if (result.MeterType != 1 || scale > 8) return result;
+            result.Parameter = (ZWaveEnergyScaleType)scale;
+            // Keep legacy consumption events numeric. Export readings must not overwrite consumption.
+            if (result.RateType == MeterRateType.Export || (int)result.RateType > 2) return result;
+            switch (result.Parameter)
             {
-            // Accumulated power consumption kW/h
-            case ZWaveEnergyScaleType.kWh:
-                energy.EventType = EventParameter.MeterKwHour;
-                break;
-            // Accumulated power consumption kilo Volt Ampere / hours (kVA/h)
-            case ZWaveEnergyScaleType.kVAh:
-                energy.EventType = EventParameter.MeterKvaHour;
-                break;
-            // Instant power consumption Watt
-            case ZWaveEnergyScaleType.Watt:
-                energy.EventType = EventParameter.MeterWatt;
-                break;
-            // Pulses count
-            case ZWaveEnergyScaleType.Pulses:
-                energy.EventType = EventParameter.MeterPulses;
-                break;
-            // AC load Voltage
-            case ZWaveEnergyScaleType.ACVolt:
-                energy.EventType = EventParameter.MeterAcVolt;
-                break;
-            // AC load Current
-            case ZWaveEnergyScaleType.ACCurrent:
-                energy.EventType = EventParameter.MeterAcCurrent;
-                break;
-            // Power Factor
-            case ZWaveEnergyScaleType.PowerFactor:
-                energy.EventType = EventParameter.MeterPower;
-                break;
-            default:
-                // Unknown value ?
-                energy = null;
-                break;
+                case ZWaveEnergyScaleType.kWh: result.EventType = EventParameter.MeterKwHour; break;
+                case ZWaveEnergyScaleType.kVAh: result.EventType = EventParameter.MeterKvaHour; break;
+                case ZWaveEnergyScaleType.Watt: result.EventType = EventParameter.MeterWatt; break;
+                case ZWaveEnergyScaleType.Pulses: result.EventType = EventParameter.MeterPulses; break;
+                case ZWaveEnergyScaleType.ACVolt: result.EventType = EventParameter.MeterAcVolt; break;
+                case ZWaveEnergyScaleType.ACCurrent: result.EventType = EventParameter.MeterAcCurrent; break;
+                case ZWaveEnergyScaleType.PowerFactor: result.EventType = EventParameter.MeterPower; break;
             }
-            return energy;
+            return result;
         }
     }
 }
-

@@ -111,7 +111,8 @@ namespace ZWaveLib
         MultiChannelAssociationReport,
         Hail,
         DeviceResetLocally,
-        PowerlevelReport
+        PowerlevelReport,
+        MeterReading
     }
 
 }

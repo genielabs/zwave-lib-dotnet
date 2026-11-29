@@ -56,6 +56,17 @@ namespace ZWaveLib
         }
     }
 
+    public sealed class MeterReadingEvent : NodeEvent
+    {
+        public Values.EnergyValue Reading { get; }
+
+        internal MeterReadingEvent(ZWaveNode node, Values.EnergyValue reading)
+            : base(node, reading.EventType, reading.Value, 0)
+        {
+            Reading = reading;
+        }
+    }
+
     public class NodeOperationProgressEventArgs
     {
         public readonly byte NodeId;
