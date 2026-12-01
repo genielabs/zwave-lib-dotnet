@@ -40,6 +40,7 @@ namespace ZWaveLib
         SensorMultilevel = 0x31,
         //
         Meter = 0x32,
+        ColorSwitch = 0x33,
         //
         ThermostatHeating = 0x38,
         ThermostatMode = 0x40,

@@ -367,10 +367,16 @@ namespace ZWaveLib
         /// <param name="request">Request.</param>
         public ZWaveMessage SendDataRequest(byte[] request)
         {
-            byte cmdClass = request[0];
+            return SendDataRequest(request, (CommandClass)request[0]);
+        }
+
+        internal ZWaveMessage SendDataRequest(byte[] request, CommandClass innerCommandClass)
+        {
+            var cmdClass = (CommandClass)request[0];
             byte[] message = ZWaveMessage.BuildSendDataRequest(Id, request);
             // when cmdClass belongs to SecuredNodeInformationFrame we need to encrypt the message
-            if (cmdClass != (byte)CommandClass.Security && IsSecuredCommandClass((CommandClass)cmdClass))
+            if (cmdClass != CommandClass.Security && (IsSecuredCommandClass(cmdClass) ||
+                    (innerCommandClass != cmdClass && IsSecuredCommandClass(innerCommandClass))))
             {
                 Security.SendMessage(this, message);
                 // TODO: not yet supported for Security Command Classs,

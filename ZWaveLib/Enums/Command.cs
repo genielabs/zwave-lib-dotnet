@@ -51,6 +51,12 @@ namespace ZWaveLib
         MeterSupportedReport = 0x04,
         MeterReset = 0x05,
         //
+        ColorSwitchSupportedGet = 0x01,
+        ColorSwitchSupportedReport = 0x02,
+        ColorSwitchGet = 0x03,
+        ColorSwitchReport = 0x04,
+        ColorSwitchSet = 0x05,
+        //
         SensorBinaryGet = 0x02,
         SensorBinaryReport = 0x03,
         //

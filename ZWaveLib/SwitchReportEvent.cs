@@ -43,9 +43,7 @@ namespace ZWaveLib
             if (frame.Length >= 5)
             {
                 target = ReportValue(frame[3], binary);
-                byte duration = frame[4];
-                if (duration <= 0x7f) remaining = TimeSpan.FromSeconds(duration);
-                else if (duration < 0xfe) remaining = TimeSpan.FromMinutes(duration - 0x7f);
+                remaining = Utility.DecodeActuatorReportDuration(frame[4]);
             }
             return new SwitchReportEvent(node, parameter, current.Value, target, remaining);
         }

@@ -115,7 +115,9 @@ namespace ZWaveLib
         MeterReading,
         SensorMultilevelSupportedTypes,
         SensorMultilevelSupportedScales,
-        ConfigurationPropertiesReport
+        ConfigurationPropertiesReport,
+        ColorSwitchSupportedReport,
+        ColorSwitchReport
     }
 
 }

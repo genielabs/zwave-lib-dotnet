@@ -31,6 +31,13 @@ namespace ZWaveLib
     {
         internal static readonly Logger Logger = LogManager.GetLogger("ZWaveLib");
 
+        internal static TimeSpan? DecodeActuatorReportDuration(byte duration)
+        {
+            if (duration <= 0x7f) return TimeSpan.FromSeconds(duration);
+            if (duration <= 0xfd) return TimeSpan.FromMinutes(duration - 0x7f);
+            return null;
+        }
+
         //from
         //http://stackoverflow.com/questions/311165/how-do-you-convert-byte-array-to-hexadecimal-string-and-vice-versa
         public static string ByteArrayToHexString(byte[] ba)
